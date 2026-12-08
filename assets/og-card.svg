@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="提示词瘦身 PromptSlim 预览卡片">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#134e4a"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="64" y="64" width="1072" height="502" rx="28" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2"/>
+  <rect x="112" y="122" width="220" height="42" rx="21" fill="#14b8a6" fill-opacity="0.22" stroke="#5eead4" stroke-opacity="0.5"/>
+  <text x="222" y="149" text-anchor="middle" fill="#99f6e4" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20" font-weight="600">纯本地 · 零上传</text>
+  <text x="112" y="246" fill="#f8fafc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="68" font-weight="800">提示词瘦身 PromptSlim</text>
+  <text x="112" y="318" fill="#cbd5e1" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="30">规则压缩 · 保护区质量守护 · 词级 Diff · 多模型成本测算</text>
+  <rect x="112" y="388" width="286" height="96" rx="16" fill="#0f172a" fill-opacity="0.55" stroke="#5eead4" stroke-opacity="0.35"/>
+  <text x="140" y="428" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="20">隐私安全边界</text>
+  <text x="140" y="464" fill="#5eead4" font-family="monospace" font-size="24" font-weight="700">CSP: connect-src 'self'</text>
+  <rect x="424" y="388" width="320" height="96" rx="16" fill="#0f172a" fill-opacity="0.55" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <text x="452" y="428" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="20">OpenAI 本地分词</text>
+  <text x="452" y="464" fill="#7dd3fc" font-family="monospace" font-size="24" font-weight="700">o200k_base BPE</text>
+  <rect x="770" y="388" width="318" height="96" rx="16" fill="#0f172a" fill-opacity="0.55" stroke="#fde047" stroke-opacity="0.35"/>
+  <text x="798" y="428" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="20">《文本分析与大模型》课程</text>
+  <text x="798" y="464" fill="#fef08a" font-family="monospace" font-size="22" font-weight="700">prompt.ltydaydayup.xyz</text>
+</svg>

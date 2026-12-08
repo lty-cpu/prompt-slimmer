@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>实验结果可视化 — 提示词瘦身 PromptSlim</title>
+  <meta name="description" content="查看提示词压缩在多任务上的压缩率-质量权衡曲线与不同优化方法的每千条调用成本对比。">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="canonical" href="https://prompt.ltydaydayup.xyz/results.html">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="实验结果 — 提示词瘦身 PromptSlim">
+  <meta property="og:description" content="压缩率-质量曲线与成本节省柱状图分析。">
+  <meta property="og:url" content="https://prompt.ltydaydayup.xyz/results.html">
+  <meta property="og:image" content="https://prompt.ltydaydayup.xyz/assets/og-card.svg">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主内容</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/favicon.svg" alt="PromptSlim 标志">
+        <span>提示词瘦身 <span class="brand-sub">PromptSlim</span></span>
+      </a>
+      <div class="nav-actions">
+        <nav class="nav-links" aria-label="主导航">
+          <a class="nav-link" href="./index.html">提示词优化器</a>
+          <a class="nav-link is-active" href="./results.html" aria-current="page">实验结果</a>
+          <a class="nav-link" href="./about.html">方法与说明</a>
+          <a class="nav-link" href="./tests.html">浏览器自测</a>
+        </nav>
+        <button id="theme-toggle-btn" class="btn btn-sm" type="button">主题：跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="hero-strip">
+      <div>
+        <h1>压缩率、任务质量与成本对比实验</h1>
+        <p>数据读取自本地 <code>data/results.json</code>，使用本地离线 Chart.js 渲染图表</p>
+      </div>
+      <div class="control-field">
+        <label for="results-task-filter">按实验任务筛选</label>
+        <select id="results-task-filter">
+          <option value="ALL">全部实验任务</option>
+        </select>
+      </div>
+    </section>
+
+    <div id="results-sample-banner" class="banner-sample" role="status" hidden>
+      <span id="results-sample-note">示例数据，非真实实验结果。请在课程实验完成后替换为真实评测数据。</span>
+    </div>
+
+    <section id="results-empty-state" class="card" hidden>
+      <h2 class="card-title">暂无数据</h2>
+      <p id="results-empty-msg" class="empty-hint">暂无数据</p>
+    </section>
+
+    <div id="results-content">
+      <div class="charts-grid">
+        <section class="card" aria-labelledby="chart1-heading">
+          <div class="card-header">
+            <h2 id="chart1-heading" class="card-title">① 压缩率 - 任务质量曲线</h2>
+          </div>
+          <div class="chart-canvas-box">
+            <canvas id="quality-curve-chart" aria-label="压缩率与任务质量变化曲线图"></canvas>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="chart2-heading">
+          <div class="card-header">
+            <h2 id="chart2-heading" class="card-title">② 不同优化方法的成本对比柱状图</h2>
+          </div>
+          <div class="chart-canvas-box">
+            <canvas id="cost-savings-chart" aria-label="不同方法每千条成本对比柱状图"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="table-heading">
+        <div class="card-header">
+          <h2 id="table-heading" class="card-title">实验明细数据表</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">任务名称</th>
+                <th scope="col">优化方法</th>
+                <th scope="col">Token 压缩率</th>
+                <th scope="col">任务质量指标</th>
+                <th scope="col">每千条成本 (USD)</th>
+                <th scope="col">相对 Baseline 节省</th>
+              </tr>
+            </thead>
+            <tbody id="results-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    提示词瘦身 PromptSlim · 《文本分析与大模型》课程项目 · 图表库 Chart.js 本地加载，零外部请求
+  </footer>
+
+  <script src="./vendor/chart.umd.min.js" defer></script>
+  <script type="module" src="./js/results.js"></script>
+</body>
+</html>

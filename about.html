@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>方法与说明 — 提示词瘦身 PromptSlim</title>
+  <meta name="description" content="了解提示词瘦身（PromptSlim）的课程背景、规则算法原理、保护区质量守护、局限性与纯本地隐私承诺。">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="canonical" href="https://prompt.ltydaydayup.xyz/about.html">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="方法与说明 — 提示词瘦身 PromptSlim">
+  <meta property="og:description" content="项目背景、规则设计、隐私边界、参考文献与课程信息说明。">
+  <meta property="og:url" content="https://prompt.ltydaydayup.xyz/about.html">
+  <meta property="og:image" content="https://prompt.ltydaydayup.xyz/assets/og-card.svg">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主内容</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/favicon.svg" alt="PromptSlim 标志">
+        <span>提示词瘦身 <span class="brand-sub">PromptSlim</span></span>
+      </a>
+      <div class="nav-actions">
+        <nav class="nav-links" aria-label="主导航">
+          <a class="nav-link" href="./index.html">提示词优化器</a>
+          <a class="nav-link" href="./results.html">实验结果</a>
+          <a class="nav-link is-active" href="./about.html" aria-current="page">方法与说明</a>
+          <a class="nav-link" href="./tests.html">浏览器自测</a>
+        </nav>
+        <button id="theme-toggle-btn" class="btn btn-sm" type="button">主题：跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="hero-strip">
+      <div>
+        <h1>项目方法论与课程项目说明</h1>
+        <p>面向《文本分析与大模型》课堂演示的可解释、可复现、纯前端提示词精简系统</p>
+      </div>
+      <span class="privacy-pill">🔒 提示词仅在本地处理，不上传任何服务器</span>
+    </section>
+
+    <div class="prose-grid">
+      <article class="card prose-card">
+        <h2>1. 项目背景</h2>
+        <p>
+          在实际开发与课程实验过程中，工程师和学生编写的提示词（Prompt）往往包含大量礼貌客套用语、
+          重复重申的约束规则、冗余空行标点以及过多 Few-Shot 示例。这不仅直接推高每次 API 调用的输入
+          Token 成本，还会拉长上下文并稀释关键指令权重。
+        </p>
+        <p>
+          <strong>提示词瘦身（PromptSlim）</strong>提供轻量、零后端依赖的纯浏览器端分析工作台，
+          让开发者在不泄露敏感业务提示词的前提下，直观看到每一条压缩规则节省了多少 Token 与真实费用。
+        </p>
+      </article>
+
+      <article class="card prose-card">
+        <h2>2. 核心方法与规则流程</h2>
+        <ol>
+          <li><strong>保护区先行屏蔽：</strong>在执行改写前，按优先级用哨兵占位符屏蔽围栏/行内代码块、URL、<code>{{变量}}</code>、引号内容与独立数字，确保关键语义零篡改。</li>
+          <li><strong>确定性冗余清理：</strong>清理多余空白、空行与重复标点；结合可自定义中英文客套词表移除无约束力的礼貌填充语。</li>
+          <li><strong>句子级去重：</strong>基于字符 2-gram 的 Jaccard 相似度合并完全重复或高度近似的冗余约束句（若含有新数字或新变量则自动跳过）。</li>
+          <li><strong>缓存结构检测：</strong>只检不改，判断 <code>{{变量}}</code> 是否过早出现在提示词前部，提示“固定放前、变量放后”。</li>
+          <li><strong>词级交互 Diff 与质量守护：</strong>支持单处改动勾选回退，并对关键受保护元素做前后完整性校验。</li>
+        </ol>
+      </article>
+
+      <article class="card prose-card">
+        <h2>3. 数据来源与分词说明</h2>
+        <ul>
+          <li><strong>OpenAI 分词：</strong>本地引入 <code>gpt-tokenizer</code>（<code>o200k_base</code>）进行精确 BPE 计数，离线无网络请求。</li>
+          <li><strong>跨厂商估算：</strong>Anthropic、Google、DeepSeek、Qwen 等在无官方客户端词表时，按经验比例系数近似估算并在表内标明“估算”。</li>
+          <li><strong>定价配置（<code>data/models.json</code>）：</strong>已接入 2026-12-08 核对的 9 款主流模型交互式 API 实时定价快照（来源：OpenRouter 实时模型接口 / TokenPulse 同步快照），涵盖 OpenAI、Anthropic、Google、DeepSeek 与 Qwen，后续也可随时手工微调。</li>
+          <li><strong>实验图表（<code>data/results.json</code>）：</strong>默认展示“示例数据，非真实实验结果”，待课程评测完成后替换。</li>
+        </ul>
+      </article>
+
+      <article class="card prose-card">
+        <h2>4. 已知局限性</h2>
+        <ul>
+          <li>规则引擎主要消除<strong>显式词汇与结构冗余</strong>，无法像大模型语义改写（预留接口 <code>LLMRewriterExtension</code>）那样对长段自然语言做深层抽象重写。</li>
+          <li>中文近似句检测基于字符 2-gram Jaccard，对于同义词完全替换（字面重合度低但语义一致）的句子识别有限。</li>
+          <li>精简 Few-Shot 示例可能改变输出风格示范，因此默认关闭并配合高风险警示使用。</li>
+        </ul>
+      </article>
+
+      <article class="card prose-card">
+        <h2>5. 隐私与安全边界</h2>
+        <p>
+          <strong>提示词仅在浏览器本地处理，绝不上传至任何远程服务器。</strong>
+          站点通过 <code>_headers</code> 配置严格的 <code>Content-Security-Policy</code>（包含
+          <code>default-src 'self'</code>、<code>connect-src 'self'</code> 与 <code>form-action 'none'</code>），
+          所有分词库与图表库均打包在本地 <code>/vendor</code> 目录中，从技术架构上杜绝第三方追踪与外传。
+        </p>
+      </article>
+
+      <article class="card prose-card">
+        <h2>6. 参考文献（占位）</h2>
+        <div class="placeholder-box">
+          <ul>
+            <li>[1] 占位文献：LLMLingua — 提示词压缩与信息熵筛选方法（待补充具体作者、会议与年份）。</li>
+            <li>[2] 占位文献：Prompt Caching 前缀复用机制与长上下文成本优化研究（待补充官方技术报告）。</li>
+            <li>[3] 占位文献：课程指定或自选相关 NLP 文献条目（展示前请替换为正式引用格式）。</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card prose-card">
+        <h2>7. 课程信息（占位）</h2>
+        <div class="placeholder-box">
+          <ul>
+            <li><strong>课程名称：</strong>《文本分析与大模型》</li>
+            <li><strong>授课教师 / 学期：</strong>【请填写授课教师姓名】 · 【2026 年秋季学期】</li>
+            <li><strong>所属院系与专业：</strong>【请填写学院与专业名称】</li>
+            <li><strong>汇报日期：</strong>【请填写课堂展示日期】</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="card prose-card">
+        <h2>8. 作者与仓库链接</h2>
+        <div class="placeholder-box">
+          <ul>
+            <li><strong>项目作者 / 小组成员：</strong>lty-cpu（【课堂展示前可补充真实姓名与学号】）</li>
+            <li><strong>联系邮箱：</strong><code>ltydaydayup@gmail.com</code></li>
+            <li><strong>GitHub 仓库：</strong><a href="https://github.com/lty-cpu/prompt-slimmer" target="_blank" rel="noopener noreferrer">https://github.com/lty-cpu/prompt-slimmer</a></li>
+            <li><strong>在线演示地址：</strong><a href="https://prompt.ltydaydayup.xyz" target="_blank" rel="noopener noreferrer">https://prompt.ltydaydayup.xyz</a></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    提示词瘦身 PromptSlim · 《文本分析与大模型》课程项目 · 纯静态 HTML/CSS/ESM 实现
+  </footer>
+
+  <script type="module" src="./js/about.js"></script>
+</body>
+</html>

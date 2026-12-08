@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>规则引擎浏览器自测 — 提示词瘦身 PromptSlim</title>
+  <meta name="description" content="在浏览器本地直接运行 PromptSlim 规则引擎单元测试：覆盖保护区、重复句合并、质量守护、Diff 与成本测算。">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主内容</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/favicon.svg" alt="PromptSlim 标志">
+        <span>提示词瘦身 <span class="brand-sub">PromptSlim</span></span>
+      </a>
+      <div class="nav-actions">
+        <nav class="nav-links" aria-label="主导航">
+          <a class="nav-link" href="./index.html">提示词优化器</a>
+          <a class="nav-link" href="./results.html">实验结果</a>
+          <a class="nav-link" href="./about.html">方法与说明</a>
+          <a class="nav-link is-active" href="./tests.html" aria-current="page">浏览器自测</a>
+        </nav>
+        <button id="theme-toggle-btn" class="btn btn-sm" type="button">主题：跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="hero-strip">
+      <div>
+        <h1>规则引擎与质量守护浏览器自测</h1>
+        <p>打开本页面即自动在浏览器执行单元测试（覆盖保护区、重复句合并、质量守护、Diff 重建与本地分词/计价）</p>
+      </div>
+      <div class="btn-group">
+        <span id="tests-summary-badge" class="badge badge-muted">正在运行…</span>
+        <button id="rerun-tests-btn" class="btn btn-primary btn-sm" type="button">重新运行测试</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="test-results-heading">
+      <div class="card-header">
+        <h2 id="test-results-heading" class="card-title">测试明细报告</h2>
+      </div>
+      <div id="tests-output" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    提示词瘦身 PromptSlim · 零依赖 ES Modules 浏览器测试页
+  </footer>
+
+  <script type="module" src="./js/tests.js"></script>
+</body>
+</html>

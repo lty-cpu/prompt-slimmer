@@ -1,0 +1,110 @@
+[
+  {
+    "id": "openai/gpt-4.1",
+    "provider": "OpenAI",
+    "name": "GPT-4.1",
+    "input_price_per_1m": 2.0,
+    "cached_input_price_per_1m": 0.5,
+    "output_price_per_1m": 8.0,
+    "context_window": 1047576,
+    "source_url": "https://openrouter.ai/openai/gpt-4.1",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "openai/gpt-4.1-mini",
+    "provider": "OpenAI",
+    "name": "GPT-4.1 mini",
+    "input_price_per_1m": 0.4,
+    "cached_input_price_per_1m": 0.1,
+    "output_price_per_1m": 1.6,
+    "context_window": 1047576,
+    "source_url": "https://openrouter.ai/openai/gpt-4.1-mini",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "openai/gpt-6.2-sol",
+    "provider": "OpenAI",
+    "name": "GPT-6.2 Sol",
+    "input_price_per_1m": 2.0,
+    "cached_input_price_per_1m": 0.1,
+    "output_price_per_1m": 10.0,
+    "context_window": 1050000,
+    "source_url": "https://openrouter.ai/openai/gpt-6.2-sol",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "anthropic/claude-sonnet-5.5",
+    "provider": "Anthropic",
+    "name": "Claude Sonnet 5.5",
+    "input_price_per_1m": 2.0,
+    "cached_input_price_per_1m": 0.1,
+    "output_price_per_1m": 10.0,
+    "context_window": 1000000,
+    "source_url": "https://openrouter.ai/anthropic/claude-sonnet-5.5",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "anthropic/claude-haiku-5.5",
+    "provider": "Anthropic",
+    "name": "Claude Haiku 5.5",
+    "input_price_per_1m": 0.1,
+    "cached_input_price_per_1m": 0.01,
+    "output_price_per_1m": 0.5,
+    "context_window": 1000000,
+    "source_url": "https://openrouter.ai/anthropic/claude-haiku-5.5",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "google/gemini-2.5-pro-preview",
+    "provider": "Google",
+    "name": "Gemini 2.5 Pro",
+    "input_price_per_1m": 1.25,
+    "cached_input_price_per_1m": 0.125,
+    "output_price_per_1m": 10.0,
+    "context_window": 1048576,
+    "source_url": "https://openrouter.ai/google/gemini-2.5-pro-preview",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "deepseek/deepseek-v4.1-flash-1017",
+    "provider": "DeepSeek",
+    "name": "DeepSeek-V4.1-Flash",
+    "input_price_per_1m": 0.02,
+    "cached_input_price_per_1m": 0.001,
+    "output_price_per_1m": 0.2,
+    "context_window": 1048576,
+    "source_url": "https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "qwen/qwen4-max",
+    "provider": "Qwen",
+    "name": "Qwen4-Max",
+    "input_price_per_1m": 1.425,
+    "cached_input_price_per_1m": 0.0713,
+    "output_price_per_1m": 4.275,
+    "context_window": 1000000,
+    "source_url": "https://openrouter.ai/qwen/qwen4-max",
+    "last_verified": "2026-12-08",
+    "verified": true
+  },
+  {
+    "id": "qwen/qwen3-30b-a3b",
+    "provider": "Qwen",
+    "name": "Qwen3-30B-A3B (无缓存折扣)",
+    "input_price_per_1m": 0.12,
+    "cached_input_price_per_1m": null,
+    "output_price_per_1m": 0.5,
+    "context_window": 40960,
+    "source_url": "https://openrouter.ai/qwen/qwen3-30b-a3b",
+    "last_verified": "2026-12-08",
+    "verified": true
+  }
+]

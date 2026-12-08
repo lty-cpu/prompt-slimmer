@@ -1,0 +1,103 @@
+{
+  "is_sample": true,
+  "note": "示例数据，非真实实验结果。完成课程实验评测后，请替换为真实数据并将 is_sample 设为 false。",
+  "updated_at": "2026-12-07",
+  "records": [
+    {
+      "task": "代码审查",
+      "method": "原始提示词 (Baseline)",
+      "compression_rate": 0,
+      "metric_name": "F1",
+      "quality_score": 0.89,
+      "cost_per_1k_usd": 4.5
+    },
+    {
+      "task": "代码审查",
+      "method": "格式与客套清理",
+      "compression_rate": 16.5,
+      "metric_name": "F1",
+      "quality_score": 0.89,
+      "cost_per_1k_usd": 3.76
+    },
+    {
+      "task": "代码审查",
+      "method": "规则全开（安全档）",
+      "compression_rate": 31.2,
+      "metric_name": "F1",
+      "quality_score": 0.88,
+      "cost_per_1k_usd": 3.1
+    },
+    {
+      "task": "代码审查",
+      "method": "激进精简（含删 Few-Shot）",
+      "compression_rate": 52.0,
+      "metric_name": "F1",
+      "quality_score": 0.81,
+      "cost_per_1k_usd": 2.16
+    },
+    {
+      "task": "学术摘要",
+      "method": "原始提示词 (Baseline)",
+      "compression_rate": 0,
+      "metric_name": "ROUGE-L",
+      "quality_score": 0.78,
+      "cost_per_1k_usd": 3.8
+    },
+    {
+      "task": "学术摘要",
+      "method": "格式与客套清理",
+      "compression_rate": 18.0,
+      "metric_name": "ROUGE-L",
+      "quality_score": 0.78,
+      "cost_per_1k_usd": 3.12
+    },
+    {
+      "task": "学术摘要",
+      "method": "规则全开（安全档）",
+      "compression_rate": 35.4,
+      "metric_name": "ROUGE-L",
+      "quality_score": 0.77,
+      "cost_per_1k_usd": 2.45
+    },
+    {
+      "task": "学术摘要",
+      "method": "激进精简（含删 Few-Shot）",
+      "compression_rate": 56.8,
+      "metric_name": "ROUGE-L",
+      "quality_score": 0.69,
+      "cost_per_1k_usd": 1.64
+    },
+    {
+      "task": "结构化信息抽取",
+      "method": "原始提示词 (Baseline)",
+      "compression_rate": 0,
+      "metric_name": "精确匹配率",
+      "quality_score": 0.93,
+      "cost_per_1k_usd": 5.2
+    },
+    {
+      "task": "结构化信息抽取",
+      "method": "格式与客套清理",
+      "compression_rate": 14.2,
+      "metric_name": "精确匹配率",
+      "quality_score": 0.93,
+      "cost_per_1k_usd": 4.46
+    },
+    {
+      "task": "结构化信息抽取",
+      "method": "规则全开（安全档）",
+      "compression_rate": 29.8,
+      "metric_name": "精确匹配率",
+      "quality_score": 0.92,
+      "cost_per_1k_usd": 3.65
+    },
+    {
+      "task": "结构化信息抽取",
+      "method": "激进精简（含删 Few-Shot）",
+      "compression_rate": 58.5,
+      "metric_name": "精确匹配率",
+      "quality_score": 0.79,
+      "cost_per_1k_usd": 2.16
+    }
+  ]
+}

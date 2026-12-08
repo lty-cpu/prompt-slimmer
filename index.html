@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>提示词瘦身 PromptSlim — 本地纯静态提示词优化与大模型成本分析</title>
+  <meta name="description" content="《文本分析与大模型》课程工具：纯浏览器本地运行的提示词冗余分析、词级 Diff 对比、保护区质量守护与多模型 API 成本节省测算，提示词绝不上传。">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="canonical" href="https://prompt.ltydaydayup.xyz/">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="提示词瘦身 PromptSlim — 本地提示词精简与成本测算">
+  <meta property="og:description" content="粘贴提示词即可在浏览器本地分析冗余、按规则瘦身并对比不同大模型的调用成本。">
+  <meta property="og:url" content="https://prompt.ltydaydayup.xyz/">
+  <meta property="og:image" content="https://prompt.ltydaydayup.xyz/assets/og-card.svg">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">跳到主内容</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html">
+        <img src="./assets/favicon.svg" alt="PromptSlim 标志">
+        <span>提示词瘦身 <span class="brand-sub">PromptSlim</span></span>
+      </a>
+      <div class="nav-actions">
+        <nav class="nav-links" aria-label="主导航">
+          <a class="nav-link is-active" href="./index.html" aria-current="page">提示词优化器</a>
+          <a class="nav-link" href="./results.html">实验结果</a>
+          <a class="nav-link" href="./about.html">方法与说明</a>
+          <a class="nav-link" href="./tests.html">浏览器自测</a>
+        </nav>
+        <button id="theme-toggle-btn" class="btn btn-sm" type="button">主题：跟随系统</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="hero-strip" aria-label="工具简介">
+      <div>
+        <h1>提示词本地瘦身与 API 成本分析</h1>
+        <p>本地规则去冗余 · 保护 {{变量}}/数字/URL/代码 · 词级 Diff 单处勾选 · 多模型成本实时测算</p>
+      </div>
+      <span class="privacy-pill" title="已通过 CSP 禁止任何外部服务器请求">🔒 100% 浏览器本地处理 · 零外传</span>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- 左侧：输入与规则配置 -->
+      <div>
+        <section class="card" aria-labelledby="input-heading">
+          <div class="card-header">
+            <h2 id="input-heading" class="card-title">1. 原始提示词输入</h2>
+            <div class="btn-group" aria-label="示例加载操作">
+              <button id="sample-zh-btn" class="btn btn-secondary btn-sm" type="button">加载中文示例</button>
+              <button id="sample-en-btn" class="btn btn-secondary btn-sm" type="button">加载英文示例</button>
+              <button id="sample-mixed-btn" class="btn btn-secondary btn-sm" type="button">加载混合示例</button>
+              <button id="clear-btn" class="btn btn-ghost btn-sm" type="button">清空</button>
+            </div>
+          </div>
+
+          <label class="sr-only" for="prompt-input">输入或粘贴待优化的提示词</label>
+          <textarea
+            id="prompt-input"
+            class="prompt-textarea"
+            placeholder="在此粘贴你的 System Prompt 或 User Prompt（支持代码块、{{变量}}、URL、示例区块）…"
+          ></textarea>
+
+          <div class="stats-grid" aria-live="polite">
+            <div class="stat-box">
+              <span class="stat-label">优化前（OpenAI o200k_base）</span>
+              <strong id="stat-before-tokens" class="stat-main">0 tokens</strong>
+              <span id="stat-before-chars" class="stat-sub">0 字符</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">优化后（按勾选生效）</span>
+              <strong id="stat-after-tokens" class="stat-main">0 tokens</strong>
+              <span id="stat-after-chars" class="stat-sub">0 字符</span>
+            </div>
+            <div class="stat-box is-highlight">
+              <span class="stat-label">净节省 Token</span>
+              <strong id="stat-saved-tokens" class="stat-main">-0 tokens</strong>
+              <span id="stat-saved-pct" class="stat-sub">0.0%</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="rules-heading">
+          <div class="card-header">
+            <h2 id="rules-heading" class="card-title">2. 规则引擎配置</h2>
+            <span class="badge badge-info">保护区：代码 / 引号 / {{变量}} / 数字 / URL</span>
+          </div>
+          <div id="rules-list" class="rules-stack"></div>
+          <div id="cache-diagnostic-box" class="diagnostic-box is-neutral" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <!-- 右侧：修改对比、质量守护与高风险提醒 -->
+      <div>
+        <section class="card" aria-labelledby="diff-heading">
+          <div class="card-header">
+            <h2 id="diff-heading" class="card-title">3. 词级修改对比（每处可勾选）</h2>
+            <div class="btn-group">
+              <button id="diff-accept-all-btn" class="btn btn-sm" type="button">全部接受</button>
+              <button id="diff-reject-all-btn" class="btn btn-sm" type="button">全部拒绝</button>
+              <button id="diff-view-toggle-btn" class="btn btn-sm" type="button">查看纯净优化文本</button>
+              <button id="copy-result-btn" class="btn btn-primary btn-sm" type="button">复制优化后的提示词</button>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <div id="diff-meta-info" class="diff-meta"></div>
+            <span id="copy-status" class="copy-feedback" aria-live="polite"></span>
+          </div>
+
+          <div id="diff-container" class="diff-box" aria-live="polite"></div>
+        </section>
+
+        <section class="card" aria-labelledby="guard-heading">
+          <div class="card-header">
+            <h2 id="guard-heading" class="card-title">4. 质量守护检查</h2>
+            <span id="quality-guard-status" class="badge badge-muted">待检测</span>
+          </div>
+          <div id="risk-warnings-box" hidden></div>
+          <div id="quality-guard-list" class="guard-grid" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 底部通栏：多模型成本分析 -->
+    <section class="card" aria-labelledby="cost-heading">
+      <div class="card-header">
+        <h2 id="cost-heading" class="card-title">5. 多大模型调用成本对比（本地 models.json）</h2>
+        <span class="badge badge-info">OpenAI 精确分词 · 其他厂商标注“估算”</span>
+      </div>
+
+      <div class="cost-controls">
+        <div class="control-field">
+          <label for="cost-output-tokens">预期输出 Token / 次</label>
+          <input id="cost-output-tokens" class="input-narrow" type="number" min="0" step="50" value="300">
+        </div>
+        <div class="control-field">
+          <label for="cost-daily-calls">每天调用次数</label>
+          <input id="cost-daily-calls" class="input-narrow" type="number" min="1" step="100" value="1000">
+        </div>
+        <div class="control-field">
+          <label for="cost-cache-hit">输入缓存命中率</label>
+          <div class="range-inline">
+            <input id="cost-cache-hit" type="range" min="0" max="99" step="1" value="50">
+            <strong id="cost-cache-hit-val" class="mono-val">50%</strong>
+          </div>
+        </div>
+        <div class="control-field">
+          <label for="cost-currency">结算币种</label>
+          <select id="cost-currency">
+            <option value="USD" selected>USD ($)</option>
+            <option value="CNY">CNY (¥)</option>
+          </select>
+        </div>
+        <div id="cost-fx-group" class="control-field" hidden>
+          <label for="cost-fx-rate">USD → CNY 汇率（手动输入）</label>
+          <input id="cost-fx-rate" class="input-narrow" type="number" min="0.1" step="0.05" value="7.20">
+        </div>
+        <div class="control-field">
+          <label for="cost-sort-by">排序方式</label>
+          <select id="cost-sort-by">
+            <option value="afterMonthlyAsc" selected>优化后月成本（从低到高）</option>
+            <option value="savedMonthlyDesc">月节省金额（从高到低）</option>
+            <option value="savedPctDesc">节省百分比（从高到低）</option>
+            <option value="providerAsc">按厂商名称排序</option>
+          </select>
+        </div>
+      </div>
+
+      <p id="cost-status-note" class="status-note"></p>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">模型与核对状态</th>
+              <th scope="col">输入 Token（前 → 后）</th>
+              <th scope="col">单次成本（前 → 后）</th>
+              <th scope="col">日成本（前 → 后）</th>
+              <th scope="col">月成本（前 → 后）</th>
+              <th scope="col">月节省</th>
+            </tr>
+          </thead>
+          <tbody id="cost-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    提示词瘦身 PromptSlim · 《文本分析与大模型》课程项目 · 所有提示词仅在浏览器本地处理，已启用 CSP 外连拦截
+  </footer>
+
+  <script type="module" src="./js/ui.js"></script>
+</body>
+</html>
