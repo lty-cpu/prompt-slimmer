@@ -1,12 +1,13 @@
 /**
  * 首页主交互控制器（纯浏览器本地运行，零网络外传）
- * 串联：分词统计 -> 规则优化流水线 -> 词级 Diff 交互勾选 -> 质量守护 -> 多模型成本面板
+ * 串联：分词统计 -> 三档预设与规则流水线 -> 信息密度诊断 -> 词级 Diff 勾选 -> 6 类质量守护(EPR) -> 多模型成本面板
  */
 
 import { calculateAllModelCosts, formatCurrency, loadModels } from './cost.js';
 import { applyDiffSelections, computeDiffHunks } from './diff.js';
+import { analyzeInfoDensity } from './info-density.js';
 import { runQualityGuard } from './quality-guard.js';
-import { ALL_RULES, runOptimizationPipeline } from './rules/index.js';
+import { ALL_RULES, COMPRESSION_PRESETS, runOptimizationPipeline } from './rules/index.js';
 import { DEFAULT_FILLERS } from './rules/filler-words.js';
 import { SAMPLE_PROMPTS } from './samples.js';
 import { initThemeToggle } from './theme.js';
@@ -14,13 +15,14 @@ import { countChars, countOpenAITokens } from './tokenizer.js';
 
 const FILLERS_STORAGE_KEY = 'promptslim_custom_fillers_v1';
 
-/** 全局应用状态 */
+/** 全局应用状态（默认使用“均衡档”） */
 const state = {
   models: [],
   modelsError: null,
-  enabledMap: Object.fromEntries(ALL_RULES.map((r) => [r.id, r.defaultEnabled])),
-  dedupThreshold: 0.72,
-  fewshotKeep: 1,
+  activePreset: 'balanced',
+  enabledMap: { ...COMPRESSION_PRESETS.balanced.enabledMap },
+  dedupThreshold: COMPRESSION_PRESETS.balanced.dedupThreshold,
+  fewshotKeep: COMPRESSION_PRESETS.balanced.fewshotKeep,
   fillers: loadStoredFillers(),
   acceptedMap: {},
   diffPreviewOnly: false,
@@ -52,7 +54,7 @@ function saveStoredFillers(list) {
   try {
     localStorage.setItem(FILLERS_STORAGE_KEY, JSON.stringify(list));
   } catch {
-    // 忽略隐私模式写入限制
+    // 忽略无痕/禁用存储环境
   }
 }
 
@@ -64,8 +66,42 @@ function el(tag, className, text) {
   return node;
 }
 
+/** 渲染三档预设按钮激活状态与说明 */
+function renderPresetBar() {
+  const buttons = document.querySelectorAll('.preset-btn');
+  for (const btn of buttons) {
+    const key = btn.getAttribute('data-preset');
+    btn.classList.toggle('is-active', key === state.activePreset);
+  }
+  const noteEl = document.getElementById('preset-summary-note');
+  if (noteEl) {
+    const preset = COMPRESSION_PRESETS[state.activePreset];
+    noteEl.textContent = preset
+      ? `当前档位：${preset.summary}`
+      : '当前为自定义规则组合（可随时点击上方预设恢复标准档位）。';
+  }
+}
+
+/** 应用指定预设档位 */
+function applyPreset(presetKey) {
+  const preset = COMPRESSION_PRESETS[presetKey];
+  if (!preset) return;
+  state.activePreset = presetKey;
+  state.enabledMap = { ...preset.enabledMap };
+  state.dedupThreshold = preset.dedupThreshold;
+  state.fewshotKeep = preset.fewshotKeep;
+  recomputeOptimization();
+}
+
 /** 渲染规则卡片与内嵌参数控件 */
 function renderRulesPanel() {
+  renderPresetBar();
+
+  const latencyBadge = document.getElementById('pipeline-latency-badge');
+  if (latencyBadge && state.currentPipeline) {
+    latencyBadge.textContent = `本地耗时 ${state.currentPipeline.elapsedMs} ms · 零模型开销`;
+  }
+
   const container = document.getElementById('rules-list');
   if (!container) return;
   container.replaceChildren();
@@ -85,9 +121,11 @@ function renderRulesPanel() {
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = enabled;
+    checkbox.dataset.ruleId = rule.id;
     checkbox.setAttribute('aria-label', `启用规则：${rule.name}`);
     checkbox.addEventListener('change', () => {
       state.enabledMap[rule.id] = checkbox.checked;
+      state.activePreset = 'custom';
       recomputeOptimization();
     });
 
@@ -95,6 +133,8 @@ function renderRulesPanel() {
     titleWrap.appendChild(el('strong', 'rule-name', rule.name));
     if (rule.riskLevel === 'high') {
       titleWrap.appendChild(el('span', 'badge badge-danger', '高风险'));
+    } else if (rule.riskLevel === 'medium') {
+      titleWrap.appendChild(el('span', 'badge badge-warn', '结构压缩'));
     } else if (rule.id === 'cache-friendly') {
       titleWrap.appendChild(el('span', 'badge badge-info', '只检不改'));
     }
@@ -118,7 +158,7 @@ function renderRulesPanel() {
     card.appendChild(header);
     card.appendChild(el('p', 'rule-desc', rule.description));
 
-    // 为对应规则渲染交互参数控件
+    // 规则专属交互控件
     if (rule.id === 'dedup-sentences') {
       const ctrl = el('div', 'rule-subcontrol');
       const lbl = el('label', 'inline-label');
@@ -137,6 +177,7 @@ function renderRulesPanel() {
       slider.disabled = !enabled;
       slider.addEventListener('input', () => {
         state.dedupThreshold = Number(slider.value);
+        state.activePreset = 'custom';
         valSpan.textContent = state.dedupThreshold.toFixed(2);
         recomputeOptimization();
       });
@@ -222,6 +263,7 @@ function renderRulesPanel() {
       numInput.disabled = !enabled;
       numInput.addEventListener('input', () => {
         state.fewshotKeep = Math.max(1, Math.min(10, Number(numInput.value) || 1));
+        state.activePreset = 'custom';
         recomputeOptimization();
       });
 
@@ -242,7 +284,7 @@ function renderRulesPanel() {
   }
 }
 
-/** 渲染缓存友好性检测框 */
+/** 渲染缓存友好性检测框（只检不改，绝不编造未经校准的缓存省钱数字） */
 function renderCacheDiagnostic() {
   const box = document.getElementById('cache-diagnostic-box');
   if (!box) return;
@@ -283,7 +325,53 @@ function renderCacheDiagnostic() {
   }
 }
 
-/** 根据用户对每个 diff hunk 的勾选重建最终文本，并刷新质量守护与成本表 */
+/** 渲染纯本地信息密度与冗余度诊断框（字符熵 + 实词密度 + 跨句重叠） */
+function renderInfoDensity(text) {
+  const box = document.getElementById('info-density-box');
+  if (!box) return;
+  box.replaceChildren();
+
+  const stats = analyzeInfoDensity(text);
+  if (stats.totalSentences === 0) {
+    box.className = 'diagnostic-box is-neutral';
+    box.appendChild(el('strong', null, '信息密度统计诊断（纯本地文本特征）'));
+    box.appendChild(el('p', null, '输入包含完整句子的提示词后，将基于字符香农熵与实词密度标出疑似冗余句。'));
+    return;
+  }
+
+  box.className = stats.flaggedSentences.length > 0 ? 'diagnostic-box is-neutral' : 'diagnostic-box is-good';
+  box.appendChild(
+    el(
+      'strong',
+      null,
+      `信息密度诊断：均分 ${stats.avgDensityScore}/100（实词率 ${stats.avgContentRatio}% · 归一化熵 ${stats.avgEntropy}）`,
+    ),
+  );
+
+  if (stats.flaggedSentences.length === 0) {
+    box.appendChild(el('p', null, '当前优化后文本各句信息密度较高，未发现明显高虚词或高重叠冗余句。'));
+    return;
+  }
+
+  box.appendChild(
+    el('p', 'diag-suggestion', '以下句子（按优化后文本统计）信息密度相对偏低，可供人工审阅进一步精简：'),
+  );
+  const ul = el('ul', 'density-list');
+  for (const item of stats.flaggedSentences) {
+    const li = document.createElement('li');
+    const preview =
+      item.sentence.length > 56 ? `${item.sentence.slice(0, 56)}…` : item.sentence;
+    li.appendChild(el('span', 'mono-val', `[${item.densityScore}分] `));
+    li.appendChild(el('span', null, preview));
+    if (item.reasons.length > 0) {
+      li.appendChild(el('span', 'density-reason', ` — ${item.reasons.join('；')}`));
+    }
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+}
+
+/** 根据用户对每个 diff hunk 的勾选重建最终文本，并刷新质量守护、信息密度与成本表 */
 function refreshFinalOutputs() {
   const inputEl = document.getElementById('prompt-input');
   const originalText = inputEl ? inputEl.value : '';
@@ -294,7 +382,6 @@ function refreshFinalOutputs() {
     state.finalText = state.currentPipeline?.optimizedText ?? originalText;
   }
 
-  // 更新汇总统计数字
   const beforeChars = countChars(originalText);
   const afterChars = countChars(state.finalText);
   const beforeTokens = countOpenAITokens(originalText);
@@ -314,6 +401,7 @@ function refreshFinalOutputs() {
   setText('stat-saved-tokens', `-${savedTokens} tokens`);
   setText('stat-saved-pct', `${savedPct}%`);
 
+  renderInfoDensity(state.finalText);
   renderDiffPanel(originalText);
   renderQualityGuard(originalText, state.finalText);
   renderCostPanel(originalText, state.finalText);
@@ -388,9 +476,10 @@ function renderDiffPanel(originalText) {
   container.appendChild(doc);
 }
 
-/** 渲染质量守护面板 */
+/** 渲染 6 类质量守护面板与 EPR 保留率 */
 function renderQualityGuard(originalText, finalText) {
   const statusBadge = document.getElementById('quality-guard-status');
+  const eprBadge = document.getElementById('quality-guard-epr');
   const listEl = document.getElementById('quality-guard-list');
   const warningsEl = document.getElementById('risk-warnings-box');
   if (!statusBadge || !listEl || !warningsEl) return;
@@ -400,18 +489,33 @@ function renderQualityGuard(originalText, finalText) {
 
   const report = runQualityGuard(originalText, finalText, {
     fewshotEnabled: Boolean(state.enabledMap['fewshot-prune']),
+    jsonCompactEnabled: Boolean(state.enabledMap['json-compact']),
     pipelineWarnings: state.currentPipeline?.warnings || [],
   });
 
   if (!originalText.trim()) {
     statusBadge.className = 'badge badge-muted';
     statusBadge.textContent = '待检测';
-    listEl.appendChild(el('p', 'empty-hint', '输入提示词后自动校验关键元素完整性。'));
+    if (eprBadge) {
+      eprBadge.className = 'badge badge-muted';
+      eprBadge.textContent = 'EPR --';
+    }
+    listEl.appendChild(el('p', 'empty-hint', '输入提示词后自动校验 6 类关键元素与强约束词完整性。'));
     return;
   }
 
   statusBadge.className = report.passed ? 'badge badge-success' : 'badge badge-danger';
   statusBadge.textContent = report.passed ? '通过' : '失败';
+
+  if (eprBadge) {
+    eprBadge.className =
+      report.eprPercent >= 99.9
+        ? 'badge badge-success'
+        : report.eprPercent >= 80
+          ? 'badge badge-warn'
+          : 'badge badge-danger';
+    eprBadge.textContent = `实体保留率 EPR ${report.eprPercent.toFixed(1)}% (${report.totalRetained}/${report.totalBefore})`;
+  }
 
   for (const item of report.checks) {
     const row = el('div', `guard-row ${item.passed ? 'is-pass' : 'is-fail'}`);
@@ -461,7 +565,7 @@ function renderCostPanel(originalText, finalText) {
     if (noteEl) noteEl.textContent = state.modelsError;
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 7;
+    td.colSpan = 6;
     td.textContent = state.modelsError;
     tr.appendChild(td);
     tbody.appendChild(tr);
@@ -502,7 +606,6 @@ function renderCostPanel(originalText, finalText) {
     const { model } = row;
     const tr = document.createElement('tr');
 
-    // 列 1：模型与核对状态
     const tdModel = document.createElement('td');
     tdModel.className = 'col-model';
     const titleLine = el('div', 'model-title-line');
@@ -534,13 +637,12 @@ function renderCostPanel(originalText, finalText) {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.className = 'source-link';
-      link.textContent = '官方定价页';
+      link.textContent = '定价来源';
       metaLine.appendChild(link);
     }
     tdModel.appendChild(metaLine);
     tr.appendChild(tdModel);
 
-    // 列 2：输入 Token（含精确/估算标注）
     const tdTok = document.createElement('td');
     tdTok.appendChild(el('div', 'mono-val', `${row.beforeTokens} → ${row.afterTokens}`));
     tdTok.appendChild(
@@ -552,25 +654,21 @@ function renderCostPanel(originalText, finalText) {
     );
     tr.appendChild(tdTok);
 
-    // 列 3：单次成本
     const tdSingle = document.createElement('td');
     tdSingle.className = 'mono-val';
     tdSingle.textContent = `${formatCurrency(row.beforeSingle, cur, 'single')} → ${formatCurrency(row.afterSingle, cur, 'single')}`;
     tr.appendChild(tdSingle);
 
-    // 列 4：日成本
     const tdDaily = document.createElement('td');
     tdDaily.className = 'mono-val';
     tdDaily.textContent = `${formatCurrency(row.beforeDaily, cur)} → ${formatCurrency(row.afterDaily, cur)}`;
     tr.appendChild(tdDaily);
 
-    // 列 5：月成本
     const tdMonthly = document.createElement('td');
     tdMonthly.className = 'mono-val';
     tdMonthly.textContent = `${formatCurrency(row.beforeMonthly, cur)} → ${formatCurrency(row.afterMonthly, cur)}`;
     tr.appendChild(tdMonthly);
 
-    // 列 6：月节省
     const tdSaved = document.createElement('td');
     tdSaved.className = 'mono-val';
     tdSaved.appendChild(
@@ -621,6 +719,10 @@ function bindEvents() {
     });
   }
 
+  document.getElementById('preset-conservative-btn')?.addEventListener('click', () => applyPreset('conservative'));
+  document.getElementById('preset-balanced-btn')?.addEventListener('click', () => applyPreset('balanced'));
+  document.getElementById('preset-aggressive-btn')?.addEventListener('click', () => applyPreset('aggressive'));
+
   const loadSample = (key) => {
     if (!inputEl) return;
     inputEl.value = SAMPLE_PROMPTS[key] || '';
@@ -669,7 +771,6 @@ function bindEvents() {
       await navigator.clipboard.writeText(state.finalText);
       if (copyStatus) copyStatus.textContent = '✓ 已复制到剪贴板';
     } catch {
-      // 降级方案：临时只读文本域复制
       const tmp = document.createElement('textarea');
       tmp.value = state.finalText;
       tmp.setAttribute('readonly', 'true');
@@ -685,7 +786,6 @@ function bindEvents() {
     }, 2200);
   });
 
-  // 成本面板参数事件
   const outputInput = document.getElementById('cost-output-tokens');
   outputInput?.addEventListener('input', () => {
     state.costParams.expectedOutputTokens = Math.max(0, Number(outputInput.value) || 0);
@@ -731,7 +831,6 @@ async function init() {
   initThemeToggle();
   bindEvents();
 
-  // 默认填入选一段简洁清晰的示例提示或保持空，此处先默认加载中文示例方便打开即可演示
   const inputEl = document.getElementById('prompt-input');
   if (inputEl && !inputEl.value) {
     inputEl.value = SAMPLE_PROMPTS.zh;

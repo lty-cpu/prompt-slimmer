@@ -1,14 +1,14 @@
 /**
- * 保护区扫描、占位替换与关键实体提取模块
- * 保护区包括：代码块（围栏与行内）、URL、{{变量}}、引号内文字、独立数字
- * 使用 Unicode 私有区哨兵字符 \uE000P<id>\uE001 进行临时屏蔽，保证正文改写不会破坏受保护内容
+ * 保护区扫描、占位替换与 6 类关键实体/约束提取模块
+ * 理论支撑：Łajewska et al. (Findings of EMNLP 2025) 信息与实体保留评测框架
+ * 保护区包括：代码块（围栏与行内）、URL、{{变量}}、引号内文字、复合技术标识符、独立数字
  */
 
 const SENTINEL_START = '\uE000P';
 const SENTINEL_END = '\uE001';
 const SENTINEL_REGEX = /\uE000P(\d+)\uE001/g;
 
-// 按优先级从高到低匹配，防止内部子串被拆散（例如代码块里的 URL 或引号里的数字）
+// 按优先级从高到低匹配，防止代码块/URL/引号内部片段被拆分
 const PROTECTED_PATTERN = new RegExp(
   [
     '```[\\s\\S]*?```', // 1. Markdown 围栏代码块
@@ -18,13 +18,24 @@ const PROTECTED_PATTERN = new RegExp(
     '"[^"\\r\\n]+"', // 5. 英文双引号内容
     '“[^”\\r\\n]+”', // 6. 中文双引号内容
     '「[^」\\r\\n]+」', // 7. 中文直角引号内容
-    '(?<![A-Za-z_\\d])\\d+(?:[.,:/-]\\d+)*%?(?![A-Za-z_\\d])', // 8. 独立数字/小数/百分比/版本或日期数字
+    '\\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\\b', // 8. snake_case 技术标识符
+    '\\b[a-z]+[A-Z][A-Za-z0-9]*\\b', // 9. camelCase 技术标识符
+    '\\b[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)+\\b', // 10. 复合大写规范代号（如 OWASP-TOP10）
+    '(?<![A-Za-z_\\d])\\d+(?:[.,:/-]\\d+)*%?(?![A-Za-z_\\d])', // 11. 独立数字/小数/百分比/版本数字
   ].join('|'),
   'g',
 );
 
+const CONSTRAINT_PATTERNS = [
+  /不得|禁止|严禁|必须|不可|不要|不能|仅输出|只输出|严格遵循|严格控制/g,
+  /\b(?:MUST\s+NOT|DO\s+NOT|NEVER|STRICTLY|MUST|ONLY|ALWAYS)\b/gi,
+];
+
+const IDENTIFIER_PATTERN =
+  /\b(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)+|[a-z]+[A-Z][A-Za-z0-9]*|[A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)+|HTTP\s+\d{3}|P[0-3]|SQL|JSON|YAML|CSV|SLA|API)\b/g;
+
 /**
- * 将文本中的所有保护区替换为哨兵占位符
+ * 将文本中的所有保护区替换为 Unicode 私有区哨兵占位符
  * @param {string} text
  * @returns {{ maskedText: string, spans: Array<{ id: number, sentinel: string, original: string }> }}
  */
@@ -78,19 +89,50 @@ export function findSentinelIds(maskedText) {
 }
 
 /**
- * 从原始文本（未经哨兵替换）提取四类需质量守护校验的关键实体，返回去重后的有序列表
- * 注：抽取顺序依次剥离 代码块 -> URL -> {{变量}} -> 独立数字，避免网址端口号等被重复计为数字
+ * 将合法的 ```json 代码块规范化为紧凑 JSON 语义签名，用于质量守护等价比对
+ * 非 JSON 代码块返回原文
+ * @param {string} block
+ * @returns {string}
+ */
+export function canonicalizeCodeBlock(block) {
+  if (!block) return '';
+  const m = block.match(/^```json[ \t]*\r?\n([\s\S]*?)```$/i);
+  if (!m) return block;
+  try {
+    return `\`\`\`json\n${JSON.stringify(JSON.parse(m[1].trim()))}\n\`\`\``;
+  } catch {
+    return block;
+  }
+}
+
+/**
+ * 从原始文本提取 6 类需质量守护校验的关键实体与强约束词（去重有序）
+ * 剥离顺序：代码块 -> URL -> {{变量}} -> 强约束词 / 技术标识符 / 独立数字
  * @param {string} text
- * @returns {{ variables: string[], numbers: string[], urls: string[], codeBlocks: string[] }}
+ * @returns {{
+ *   variables: string[],
+ *   numbers: string[],
+ *   urls: string[],
+ *   codeBlocks: string[],
+ *   constraints: string[],
+ *   identifiers: string[],
+ * }}
  */
 export function extractProtectedEntities(text) {
   if (!text) {
-    return { variables: [], numbers: [], urls: [], codeBlocks: [] };
+    return {
+      variables: [],
+      numbers: [],
+      urls: [],
+      codeBlocks: [],
+      constraints: [],
+      identifiers: [],
+    };
   }
 
   const unique = (arr) => Array.from(new Set(arr));
 
-  // 1. 提取围栏代码块与行内代码，并从副本中移除，避免代码内数字被单独误判
+  // 1. 提取围栏代码块与行内代码
   const codeBlocks = [];
   let remainder = text.replace(/```[\s\S]*?```|`[^`\r\n]+`/g, (m) => {
     codeBlocks.push(m);
@@ -104,14 +146,26 @@ export function extractProtectedEntities(text) {
     return ' ';
   });
 
-  // 3. 提取 {{变量}} 占位符
+  // 3. 提取 {{变量}}
   const variables = [];
   remainder = remainder.replace(/\{\{[^{}]+\}\}/g, (m) => {
     variables.push(m.trim());
     return ' ';
   });
 
-  // 4. 提取独立数字（含小数、百分比、带连字符或斜杠的数值表达）
+  // 4. 提取强约束否定与限定词（英文统一大写归一化）
+  const constraints = [];
+  for (const re of CONSTRAINT_PATTERNS) {
+    const matches = remainder.match(re) || [];
+    for (const m of matches) {
+      constraints.push(/^[A-Za-z\s]+$/.test(m) ? m.toUpperCase().replace(/\s+/g, ' ') : m);
+    }
+  }
+
+  // 5. 提取技术标识符（snake_case、camelCase、协议码、标准代号）
+  const identifiers = remainder.match(IDENTIFIER_PATTERN) || [];
+
+  // 6. 提取独立数字
   const numbers = [];
   remainder.replace(/(?<![A-Za-z_\d])\d+(?:[.,:/-]\d+)*%?(?![A-Za-z_\d])/g, (m) => {
     numbers.push(m);
@@ -123,5 +177,7 @@ export function extractProtectedEntities(text) {
     numbers: unique(numbers),
     urls: unique(urls),
     codeBlocks: unique(codeBlocks),
+    constraints: unique(constraints),
+    identifiers: unique(identifiers),
   };
 }

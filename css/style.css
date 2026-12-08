@@ -479,7 +479,51 @@ select {
   font-family: var(--font-mono);
 }
 
-/* 规则面板 */
+/* 规则面板与压缩档位预设 */
+.preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.preset-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .preset-btn.is-active {
+  color: #06221f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .preset-btn.is-active {
+    color: #06221f;
+  }
+}
+
+.preset-note {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.density-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.83rem;
+}
+
+.density-list li {
+  margin-bottom: 6px;
+}
+
+.density-reason {
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .rules-stack {
   display: flex;
   flex-direction: column;

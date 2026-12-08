@@ -88,10 +88,19 @@
         <section class="card" aria-labelledby="rules-heading">
           <div class="card-header">
             <h2 id="rules-heading" class="card-title">2. 规则引擎配置</h2>
-            <span class="badge badge-info">保护区：代码 / 引号 / {{变量}} / 数字 / URL</span>
+            <span id="pipeline-latency-badge" class="badge badge-info">本地耗时 0 ms · 零模型开销</span>
           </div>
+
+          <div class="preset-bar" role="group" aria-label="一键压缩档位预设">
+            <button id="preset-conservative-btn" class="btn btn-sm preset-btn" type="button" data-preset="conservative">保守档</button>
+            <button id="preset-balanced-btn" class="btn btn-sm preset-btn is-active" type="button" data-preset="balanced">均衡档（推荐）</button>
+            <button id="preset-aggressive-btn" class="btn btn-sm preset-btn" type="button" data-preset="aggressive">激进档（含删示例）</button>
+          </div>
+          <p id="preset-summary-note" class="preset-note"></p>
+
           <div id="rules-list" class="rules-stack"></div>
           <div id="cache-diagnostic-box" class="diagnostic-box is-neutral" aria-live="polite"></div>
+          <div id="info-density-box" class="diagnostic-box is-neutral" aria-live="polite"></div>
         </section>
       </div>
 
@@ -118,8 +127,11 @@
 
         <section class="card" aria-labelledby="guard-heading">
           <div class="card-header">
-            <h2 id="guard-heading" class="card-title">4. 质量守护检查</h2>
-            <span id="quality-guard-status" class="badge badge-muted">待检测</span>
+            <h2 id="guard-heading" class="card-title">4. 质量守护与实体保留率（EPR）</h2>
+            <div class="btn-group">
+              <span id="quality-guard-epr" class="badge badge-info">EPR --</span>
+              <span id="quality-guard-status" class="badge badge-muted">待检测</span>
+            </div>
           </div>
           <div id="risk-warnings-box" hidden></div>
           <div id="quality-guard-list" class="guard-grid" aria-live="polite"></div>

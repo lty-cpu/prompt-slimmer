@@ -5,13 +5,16 @@
 
 import { calculateModelCost } from './cost.js';
 import { applyDiffSelections, computeDiffHunks } from './diff.js';
+import { analyzeInfoDensity } from './info-density.js';
 import { extractProtectedEntities } from './protected.js';
 import { runQualityGuard } from './quality-guard.js';
 import { cacheFriendlyRule } from './rules/cache-friendly.js';
 import { dedupSentencesRule } from './rules/dedup-sentences.js';
 import { fewshotPruneRule } from './rules/fewshot-prune.js';
 import { fillerWordsRule } from './rules/filler-words.js';
-import { ALL_RULES, runOptimizationPipeline } from './rules/index.js';
+import { ALL_RULES, COMPRESSION_PRESETS, runOptimizationPipeline } from './rules/index.js';
+import { jsonCompactRule } from './rules/json-compact.js';
+import { phraseCompressRule } from './rules/phrase-compress.js';
 import { whitespacePunctuationRule } from './rules/whitespace-punctuation.js';
 import { initThemeToggle } from './theme.js';
 import { countOpenAITokens, estimateTokensForProvider } from './tokenizer.js';
@@ -170,15 +173,16 @@ const TEST_CASES = [
     },
   },
   {
-    name: '13. 规则管线统一接口：全规则导出结构完整且能按顺序计算节省 token',
+    name: '13. 规则管线统一接口：全规则（7 条）导出结构完整且能按顺序计算节省 token',
     fn() {
-      assert(ALL_RULES.length === 5, '应包含 5 条标准规则');
+      assert(ALL_RULES.length === 7, '应包含 7 条标准规则');
       for (const rule of ALL_RULES) {
         assert(typeof rule.id === 'string' && typeof rule.apply === 'function', `规则 ${rule.id} 接口不完整`);
       }
       const res = runOptimizationPipeline('非常感谢！！！   请保留 {{x}} 。\n\n\n请保留 {{x}} 。');
       assert(res.optimizedText.includes('{{x}}'), '管线运行后变量丢失');
-      assert(res.ruleReports.length === 5, '管线报告条数不匹配');
+      assert(res.ruleReports.length === 7, '管线报告条数不匹配');
+      assert(typeof res.elapsedMs === 'number', '应记录本地压缩耗时');
     },
   },
   {
@@ -226,6 +230,86 @@ const TEST_CASES = [
       assertEqual(usdRow.supportsCache, false, 'null 缓存价应识别为不支持缓存折扣');
       assert(usdRow.savedMonthly > 0, '压缩后月成本应下降');
       assert(Math.abs(cnyRow.afterMonthly - usdRow.afterMonthly * 7.2) < 1e-6, 'CNY 应严格按汇率换算');
+    },
+  },
+  {
+    name: '16. 句式精简替换：压缩啰嗦中英文短语且绝不改动引号内原话',
+    fn() {
+      const input =
+        '请按照以下标准进行评测，不要输出任何额外的解释说明文字；in order to test "due to the fact that" keep it.';
+      const out = phraseCompressRule.apply(input).text;
+      assert(out.includes('按以下标准'), '中文啰嗦短语应被替换');
+      assert(out.includes('不要输出额外解释'), '应保留否定约束“不要”');
+      assert(out.includes('to test "due to the fact that"'), '英文短语替换同时应保护引号内原句');
+    },
+  },
+  {
+    name: '17. 紧凑 JSON 格式化：仅压缩语法合法块，非法 JSON 原样跳过',
+    fn() {
+      const validBlock = '```json\n{\n  "a": 1,\n  "b": "ok"\n}\n```';
+      const invalidBlock = '```json\n{\n  "x": {{var}}\n}\n```';
+      const out = jsonCompactRule.apply(`${validBlock}\n\n${invalidBlock}`).text;
+      assert(out.includes('{"a":1,"b":"ok"}'), '合法 JSON 应被压缩为单行');
+      assert(out.includes(invalidBlock), '含模板变量的非标准 JSON 必须原样保留');
+    },
+  },
+  {
+    name: '18. 质量守护 JSON 语义等价：合法 JSON 压缩后仍通过校验，篡改字段则失败',
+    fn() {
+      const orig = '```json\n{\n  "timeout_ms": 500\n}\n```';
+      const compact = '```json\n{"timeout_ms":500}\n```';
+      const tampered = '```json\n{"timeout_ms":999}\n```';
+      assertEqual(runQualityGuard(orig, compact).passed, true, '语义等价 JSON 压缩应通过');
+      assertEqual(runQualityGuard(orig, tampered).passed, false, 'JSON 数值被篡改应失败');
+    },
+  },
+  {
+    name: '19. 质量守护 6 类扩展：强约束否定词与技术标识符缺失可被精确检出',
+    fn() {
+      const orig = '必须禁止 SQL 注入，调用 sanitizeInput 处理 user_id，MUST NOT 跳过。';
+      const lostNeg = '调用 sanitizeInput 处理 user_id，SQL 检查。';
+      const report = runQualityGuard(orig, lostNeg);
+      assertEqual(report.passed, false, '丢失强约束词应判定失败');
+      assert(report.eprPercent < 100, 'EPR 保留率应低于 100%');
+      const cCheck = report.checks.find((c) => c.key === 'constraints');
+      assert(cCheck.missing.includes('禁止') && cCheck.missing.includes('MUST NOT'), '应列出丢失的强约束词');
+    },
+  },
+  {
+    name: '20. 信息密度诊断：识别高虚词低密度句子并输出 0~100 均分',
+    fn() {
+      const text =
+        '非常感谢您的耐心帮助，麻烦您帮我一下可以吗，非常感谢您。\n必须严格限制接口延迟不超过 500 ms 并输出 JSON_STRICT_V2。';
+      const stats = analyzeInfoDensity(text);
+      assertEqual(stats.totalSentences, 2, '应识别 2 个句子');
+      assert(stats.avgDensityScore > 0 && stats.avgDensityScore <= 100, '均分应在 0~100');
+      assert(stats.flaggedSentences.length >= 1, '应标出低信息密度客套句');
+      assert(stats.flaggedSentences[0].sentence.includes('非常感谢'), '最冗余句应排在首位');
+    },
+  },
+  {
+    name: '21. 三档压缩预设：压缩率单调递增且保守/均衡档保持 100% EPR',
+    fn() {
+      const prompt =
+        '你好，非常感谢！请按照以下标准进行评估，不要输出任何额外的解释说明文字。\n- 必须保留 500 ms 指标。\n- 必须保留 500 ms 指标。\n\n```json\n{\n  "k": 1\n}\n```\n\n示例 1：\n输入 A\n输出 1\n\n示例 2：\n输入 B\n输出 2';
+      const runPreset = (key) => {
+        const p = COMPRESSION_PRESETS[key];
+        const out = runOptimizationPipeline(prompt, {
+          enabledMap: p.enabledMap,
+          dedupThreshold: p.dedupThreshold,
+          fewshotKeep: p.fewshotKeep,
+        });
+        return {
+          tokens: countOpenAITokens(out.optimizedText),
+          guard: runQualityGuard(prompt, out.optimizedText),
+        };
+      };
+      const c = runPreset('conservative');
+      const b = runPreset('balanced');
+      const a = runPreset('aggressive');
+      assert(c.tokens >= b.tokens && b.tokens >= a.tokens, '三档压缩后 Token 应呈非增趋势');
+      assertEqual(c.guard.eprPercent, 100, '保守档应保持 100% EPR');
+      assertEqual(b.guard.eprPercent, 100, '均衡档应保持 100% EPR');
     },
   },
 ];

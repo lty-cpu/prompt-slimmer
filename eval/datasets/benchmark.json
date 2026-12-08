@@ -1,0 +1,48 @@
+{
+  "version": "1.0",
+  "description": "PromptSlim《文本分析与大模型》课程三任务可扩展评测集模板（每任务预置 6 条标注样本，可按同格式扩充至 30~50 条）",
+  "tasks": [
+    {
+      "task": "结构化信息抽取",
+      "metric_name": "字段精确匹配",
+      "eval_type": "json_exact",
+      "prompt_template": "您好，非常感谢您的配合！请你务必仔细阅读以下要求并严格执行！！！\n\n麻烦您帮我按照以下标准进行实体抽取，以严格的 JSON 格式返回最终结果，不要输出任何额外的解释说明文字：\n- 必须准确提取字段 product、amount、currency，且不得编造原文不存在的数值。\n- 必须准确提取字段 product、amount、currency，且不得编造原文不存在的数值。\n- 所有金额必须保留阿拉伯数字，严禁改变小数点精度。\n\n```json\n{\n  \"product\": \"示例商品名\",\n  \"amount\": 99.5,\n  \"currency\": \"CNY\"\n}\n```\n\n示例 1：\n输入：购买云计算套餐 199 元人民币。\n输出：{\"product\": \"云计算套餐\", \"amount\": 199, \"currency\": \"CNY\"}\n\n示例 2：\n输入：续费 API 额度花费 25.5 USD。\n输出：{\"product\": \"API 额度\", \"amount\": 25.5, \"currency\": \"USD\"}\n\n示例 3：\n输入：采购 GPU 算力卡 4800 元。\n输出：{\"product\": \"GPU 算力卡\", \"amount\": 4800, \"currency\": \"CNY\"}\n\n待处理内容：\n{{input}}\n\n非常感谢你的帮助！！！",
+      "items": [
+        { "id": "ie-1", "input": "团队订阅了企业知识库服务，月费 320 元人民币。", "gold": { "product": "企业知识库服务", "amount": 320, "currency": "CNY" } },
+        { "id": "ie-2", "input": "本次充值 OpenRouter 账户金额为 15.0 USD。", "gold": { "product": "OpenRouter 账户", "amount": 15, "currency": "USD" } },
+        { "id": "ie-3", "input": "实验室购入向量数据库托管服务，费用 680.5 元。", "gold": { "product": "向量数据库托管服务", "amount": 680.5, "currency": "CNY" } },
+        { "id": "ie-4", "input": "Paid 49.99 USD for Cloud Storage Pro plan.", "gold": { "product": "Cloud Storage Pro", "amount": 49.99, "currency": "USD" } },
+        { "id": "ie-5", "input": "报销自然语言处理数据集授权费 1200 元人民币。", "gold": { "product": "自然语言处理数据集授权", "amount": 1200, "currency": "CNY" } },
+        { "id": "ie-6", "input": "Renewed annual domain ltydaydayup.xyz for 12.8 USD.", "gold": { "product": "ltydaydayup.xyz", "amount": 12.8, "currency": "USD" } }
+      ]
+    },
+    {
+      "task": "代码缺陷分类",
+      "metric_name": "分类准确率",
+      "eval_type": "label_match",
+      "prompt_template": "Thank you very much in advance for your help! Could you please kindly review the code snippet and classify its primary defect???\n\nIn order to ensure consistent grading, make sure that you follow these rules:\n- Always output ONLY one label from \"sql_injection\", \"memory_leak\", \"null_deref\", or \"safe\".\n- Always output only one label from \"sql_injection\", \"memory_leak\", \"null_deref\", or \"safe\".\n- MUST NOT include extra explanations or markdown fences.\n\n```json\n{\n  \"allowed_labels\": [\n    \"sql_injection\",\n    \"memory_leak\",\n    \"null_deref\",\n    \"safe\"\n  ]\n}\n```\n\nExample 1:\nInput: db.query(\"SELECT * FROM users WHERE name='\" + userInput + \"'\")\nOutput: sql_injection\n\nExample 2:\nInput: const buf = []; setInterval(() => buf.push(new Array(1e6)), 100);\nOutput: memory_leak\n\nExample 3:\nInput: function len(obj) { return obj.items.length; } // obj may be null\nOutput: null_deref\n\nCode Snippet:\n{{input}}\n\nThank you in advance!",
+      "items": [
+        { "id": "code-1", "input": "cursor.execute(f\"DELETE FROM orders WHERE id = {order_id}\")", "gold": "sql_injection" },
+        { "id": "code-2", "input": "cursor.execute(\"SELECT id FROM orders WHERE id = ?\", (order_id,))", "gold": "safe" },
+        { "id": "code-3", "input": "const cache = new Map(); app.use((req) => cache.set(Date.now(), req.body));", "gold": "memory_leak" },
+        { "id": "code-4", "input": "const user = findUser(id); console.log(user.profile.email);", "gold": "null_deref" },
+        { "id": "code-5", "input": "const sql = `UPDATE items SET price=${req.query.p} WHERE id=1`; db.exec(sql);", "gold": "sql_injection" },
+        { "id": "code-6", "input": "export function add(a, b) { return Number(a) + Number(b); }", "gold": "safe" }
+      ]
+    },
+    {
+      "task": "中文约束核验与摘要",
+      "metric_name": "关键点召回率",
+      "eval_type": "keyword_recall",
+      "prompt_template": "你好，非常感谢您的耐心解答和配合！麻烦你帮我仔细看一下下面这段实验记录，对其进行全面的总结。。。\n\n需要特别注意的是，请按照以下标准进行提炼：\n- 必须保留原文中的模型名称、具体百分比数字与延迟毫秒值，不得遗漏。\n- 必须保留原文中的模型名称、具体百分比数字与延迟毫秒值，不要遗漏。\n- 总字数必须严格控制在 60 字以内，不要输出任何多余的解释文字。\n\n示例 1：\n输入：模型 A 在测试集准确率 91.2%，平均延迟 180 ms。\n输出：模型 A 准确率 91.2%，平均延迟 180 ms。\n\n示例 2：\n输入：方法 B 压缩率 32%，F1 保持 0.88，耗时 2 ms。\n输出：方法 B 压缩率 32%，F1 0.88，耗时 2 ms。\n\n示例 3：\n输入：实验 C 节省成本 41.5%，延迟降至 95 ms。\n输出：实验 C 省费 41.5%，延迟 95 ms。\n\n待总结内容：\n{{input}}\n\n多谢配合！！！",
+      "items": [
+        { "id": "sum-1", "input": "本次评测中 GPT-4.1 mini 在压缩率 28.4% 时准确率保持 93.5%，平均首字延迟 240 ms。", "gold": ["GPT-4.1 mini", "28.4%", "93.5%", "240"] },
+        { "id": "sum-2", "input": "DeepSeek-V4.1-Flash 在 35% 压缩后成本下降 34.8%，端到端响应延迟为 165 ms。", "gold": ["DeepSeek-V4.1-Flash", "35%", "34.8%", "165"] },
+        { "id": "sum-3", "input": "Claude Sonnet 5.5 经过均衡档精简后实体保留率达 100%，平均延迟 310 ms。", "gold": ["Claude Sonnet 5.5", "100%", "310"] },
+        { "id": "sum-4", "input": "Qwen4-Max 启用激进档后压缩率达到 49.2%，但 F1 分数下降 6.1%，延迟 215 ms。", "gold": ["Qwen4-Max", "49.2%", "6.1%", "215"] },
+        { "id": "sum-5", "input": "Gemini 2.5 Pro 在长文档抽取任务压缩率 26.0%，召回率 94.0%，延迟 290 ms。", "gold": ["Gemini 2.5 Pro", "26.0%", "94.0%", "290"] },
+        { "id": "sum-6", "input": "纯规则引擎在浏览器端压缩率 31.5%，本地平均耗时仅 1.4 ms，零额外推理费用。", "gold": ["31.5%", "1.4"] }
+      ]
+    }
+  ]
+}

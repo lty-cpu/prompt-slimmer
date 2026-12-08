@@ -19,7 +19,14 @@ D:\prompt-slimmer
 ├── index.html                # 首页（提示词优化器）
 ├── results.html              # 实验结果可视化页（Chart.js）
 ├── about.html                # 方法论、隐私声明与课程信息页
-├── tests.html                # 浏览器端零依赖单元测试页
+├── tests.html                # 浏览器端零依赖单元测试页（21 项用例）
+├── docs/
+│   └── RESEARCH_LOG.md       # 文献调研、设计决策权衡、迭代记录与 PPT 提纲
+├── eval/
+│   ├── README.md             # 课程定量评测操作手册
+│   ├── run-eval.mjs          # 零依赖 Node 评测脚本（--mode=dry / --mode=live）
+│   └── datasets/
+│       └── benchmark.json    # 三任务可扩展评测集（信息抽取 / 代码分类 / 约束摘要）
 ├── assets/
 │   ├── favicon.svg           # 站点图标
 │   └── og-card.svg           # Open Graph 分享卡片
